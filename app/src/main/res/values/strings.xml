@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Sniper AutoFarm</string>
+    <string name="accessibility_description">Allows the user to trigger explicitly configured screen gestures while the app is running.</string>
+</resources>
