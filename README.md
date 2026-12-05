@@ -1,1 +1,24 @@
-# Sniper-autofarm
+# Sniper AutoFarm
+
+Android companion prototype for Roblox gameplay on Android.
+
+## Current prototype
+
+- Kotlin Android application (minimum Android 8.0 / API 26).
+- Accessibility service declaration with gesture capability.
+- Initial status screen and shortcut to Android Accessibility settings.
+- GitHub Actions workflow that builds a debug APK on pushes to `main`.
+
+This first milestone is infrastructure only. It does **not** yet detect animals, aim, shoot, collect rewards, or run an unattended farming loop. Those features need in-game testing and explicit, user-controlled configuration.
+
+## Build
+
+Open the repository's **Actions** tab and select the latest **Android APK** workflow run. When the run completes, download the `Sniper-AutoFarm-debug` artifact.
+
+## Device
+
+Designed to be tested on Android phones, including the Samsung Galaxy S23 Ultra.
+
+## Privacy and control
+
+The app does not inject code into Roblox or access Roblox account credentials. Accessibility gestures, when implemented, will be user-triggered and controllable from the app.
