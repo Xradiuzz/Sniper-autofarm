@@ -22,6 +22,7 @@ class AutomationAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var windowManager: WindowManager? = null
     private var panel: LinearLayout? = null
+    private var miniButton: Button? = null
     private var statusView: TextView? = null
     private var trainingButton: Button? = null
     @Volatile private var running = false
@@ -69,6 +70,8 @@ class AutomationAccessibilityService : AccessibilityService() {
 
     private fun showPanel() {
         if (panel != null) return
+        miniButton?.let { windowManager?.removeView(it) }
+        miniButton = null
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 14, 18, 14)
@@ -103,8 +106,8 @@ class AutomationAccessibilityService : AccessibilityService() {
         }
         root.addView(trainingButton)
         root.addView(Button(this).apply {
-            text = "HIDE"
-            setOnClickListener { removePanel() }
+            text = "MINIMIZE"
+            setOnClickListener { minimizePanel() }
         })
 
         val params = WindowManager.LayoutParams(
@@ -123,7 +126,7 @@ class AutomationAccessibilityService : AccessibilityService() {
         windowManager?.addView(root, params)
     }
 
-    private fun performTap(x: Int, y: Int, onFinished: () -> Unit) {
+    private fun performTap(x: Int, y: Int, onFinished: () -> Unit): Boolean {
         val path = Path().apply {
             moveTo(x.toFloat(), y.toFloat())
             lineTo(x.toFloat(), y.toFloat())
@@ -142,6 +145,7 @@ class AutomationAccessibilityService : AccessibilityService() {
         if (!accepted) {
             handler.postDelayed({ if (running || trainingEnabled) onFinished() }, 500L)
         }
+        return accepted
     }
 
     private fun moveToTrainingZone(onFinished: () -> Unit) {
@@ -151,8 +155,9 @@ class AutomationAccessibilityService : AccessibilityService() {
         (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
         val startX = (prefs.getFloat(KEY_JOY_X, 0.201f) * metrics.widthPixels).toInt()
         val startY = (prefs.getFloat(KEY_JOY_Y, 0.720f) * metrics.heightPixels).toInt()
-        val endX = (prefs.getFloat(KEY_JOY_END_X, 0.125f) * metrics.widthPixels).toInt()
-        val endY = (prefs.getFloat(KEY_JOY_END_Y, 0.730f) * metrics.heightPixels).toInt()
+        // Joystick-relative offsets, not absolute screen coordinates.
+        val endX = startX + (prefs.getFloat(KEY_JOY_END_X, -0.065f) * metrics.widthPixels).toInt()
+        val endY = startY + (prefs.getFloat(KEY_JOY_END_Y, 0.0f) * metrics.heightPixels).toInt()
         val duration = prefs.getInt(KEY_MOVE_DURATION_SEC, 3).coerceIn(1, 12) * 1000L
         val path = Path().apply { moveTo(startX.toFloat(), startY.toFloat()); lineTo(endX.toFloat(), endY.toFloat()) }
         val gesture = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, duration)).build()
@@ -193,6 +198,32 @@ class AutomationAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun minimizePanel() {
+        panel?.let { windowManager?.removeView(it) }
+        panel = null
+        statusView = null
+        trainingButton = null
+        if (miniButton == null) {
+            miniButton = Button(this).apply {
+                text = "AF"
+                textSize = 12f
+                setOnClickListener { showPanel() }
+            }
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.END
+                x = 20
+                y = 160
+            }
+            windowManager?.addView(miniButton, params)
+        }
+    }
+
     private fun removePanel() {
         stopTapping()
         trainingEnabled = false
@@ -200,6 +231,8 @@ class AutomationAccessibilityService : AccessibilityService() {
         trainingButton?.text = "TRAINING: OFF"
         panel?.let { windowManager?.removeView(it) }
         panel = null
+        miniButton?.let { windowManager?.removeView(it) }
+        miniButton = null
         statusView = null
         trainingButton = null
     }
@@ -238,8 +271,7 @@ class AutomationAccessibilityService : AccessibilityService() {
 
         fun tapScreenPoint(x: Int, y: Int): Boolean {
             val service = activeService ?: return false
-            service.performTap(x, y) {}
-            return true
+            return service.performTap(x, y) {}
         }
     }
 }
