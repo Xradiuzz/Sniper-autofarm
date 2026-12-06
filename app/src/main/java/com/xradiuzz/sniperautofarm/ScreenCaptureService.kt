@@ -141,7 +141,7 @@ class ScreenCaptureService : Service() {
                     val candidate = result.textBlocks.asSequence()
                         .flatMap { it.lines.asSequence() }
                         .mapNotNull { line ->
-                            val normalized = line.text.replace(" ", "").lowercase()
+                            val normalized = line.text.lowercase().filter { it.isLetterOrDigit() }
                             val isAllowed = normalized == "x2" || normalized == "2x" ||
                                 normalized == "x3" || normalized == "3x"
                             val bounds = line.boundingBox
@@ -169,13 +169,19 @@ class ScreenCaptureService : Service() {
             val buffer = plane.buffer
             val pixelStride = plane.pixelStride
             val rowStride = plane.rowStride
-            val paddedWidth = rowStride / pixelStride
-            val padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
-            buffer.rewind()
-            padded.copyPixelsFromBuffer(buffer)
-            val cropped = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
-            padded.recycle()
-            cropped
+            val pixels = IntArray(image.width * image.height)
+            for (row in 0 until image.height) {
+                for (col in 0 until image.width) {
+                    val offset = row * rowStride + col * pixelStride
+                    val red = buffer.get(offset).toInt() and 0xFF
+                    val green = buffer.get(offset + 1).toInt() and 0xFF
+                    val blue = buffer.get(offset + 2).toInt() and 0xFF
+                    val alpha = buffer.get(offset + 3).toInt() and 0xFF
+                    pixels[row * image.width + col] =
+                        (alpha shl 24) or (red shl 16) or (green shl 8) or blue
+                }
+            }
+            Bitmap.createBitmap(pixels, image.width, image.height, Bitmap.Config.ARGB_8888)
         } catch (_: Exception) {
             null
         }
