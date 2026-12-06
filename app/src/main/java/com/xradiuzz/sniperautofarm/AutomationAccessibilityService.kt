@@ -26,7 +26,7 @@ class AutomationAccessibilityService : AccessibilityService() {
     @Volatile private var running = false
     @Volatile private var trainingEnabled = false
 
-    private val tapLoop = object : Runnable {
+    private val tapLoop: Runnable = object : Runnable {
         override fun run() {
             if (!running) return
             val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -40,7 +40,7 @@ class AutomationAccessibilityService : AccessibilityService() {
         }
     }
 
-    private val trainingLoop = object : Runnable {
+    private val trainingLoop: Runnable = object : Runnable {
         override fun run() {
             if (!trainingEnabled) return
             val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
