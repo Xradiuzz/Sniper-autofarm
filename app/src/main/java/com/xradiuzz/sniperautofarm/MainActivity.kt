@@ -1,6 +1,8 @@
 package com.xradiuzz.sniperautofarm
 
 import android.app.Activity
+import android.media.projection.MediaProjectionManager
+import android.app.Activity.RESULT_OK
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
@@ -12,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 class MainActivity : Activity() {
+    private val captureRequestCode = 4102
     private lateinit var fireXInput: EditText
     private lateinit var fireYInput: EditText
     private lateinit var fireIntervalInput: EditText
@@ -96,7 +99,7 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun section(root: LinearLayout, title: String) {
+    @Deprecated("Use Activity Result APIs in a future update")\n    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {\n        super.onActivityResult(requestCode, resultCode, data)\n        if (requestCode == captureRequestCode && resultCode == RESULT_OK && data != null) {\n            val service = Intent(this, ScreenCaptureService::class.java).apply {\n                putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)\n                putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)\n            }\n            startForegroundService(service)\n            status.text = "Screen scan enabled: x2/x3 only; x50 is ignored."\n        }\n    }\n\n    private fun section(root: LinearLayout, title: String) {
         root.addView(TextView(this).apply {
             text = title
             textSize = 18f
