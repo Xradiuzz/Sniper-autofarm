@@ -14,16 +14,17 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * User-controlled screen-tap helper.
- * It never reads Roblox memory or game data. The user configures one screen
- * point and must explicitly press Start in the floating panel.
+ * User-controlled screen-tap helper. It only taps user-configured screen
+ * coordinates; it does not inspect Roblox memory or game state.
  */
 class AutomationAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var windowManager: WindowManager? = null
     private var panel: LinearLayout? = null
     private var statusView: TextView? = null
+    private var trainingButton: Button? = null
     @Volatile private var running = false
+    @Volatile private var trainingEnabled = false
 
     private val tapLoop = object : Runnable {
         override fun run() {
@@ -32,22 +33,28 @@ class AutomationAccessibilityService : AccessibilityService() {
             val x = prefs.getInt(KEY_X, 500).coerceAtLeast(0)
             val y = prefs.getInt(KEY_Y, 500).coerceAtLeast(0)
             val interval = prefs.getLong(KEY_INTERVAL, 1800L).coerceIn(800L, 10000L)
-            val path = Path().apply {
-                moveTo(x.toFloat(), y.toFloat())
-                lineTo(x.toFloat(), y.toFloat())
+            performTap(x, y) {
+                if (running) handler.postDelayed(tapLoop, interval)
             }
-            val gesture = GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(path, 0, 70))
-                .build()
-            dispatchGesture(gesture, object : GestureResultCallback() {
-                override fun onCompleted(gestureDescription: GestureDescription?) {
-                    if (running) handler.postDelayed(tapLoop, interval)
+            statusView?.text = "FARM RUNNING • $x, $y"
+        }
+    }
+
+    private val trainingLoop = object : Runnable {
+        override fun run() {
+            if (!trainingEnabled) return
+            val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val x = prefs.getInt(KEY_TRAIN_X, 500).coerceAtLeast(0)
+            val y = prefs.getInt(KEY_TRAIN_Y, 800).coerceAtLeast(0)
+            val intervalMs = prefs.getInt(KEY_TRAIN_INTERVAL_MIN, 10).coerceIn(1, 1440) * 60_000L
+
+            statusView?.text = "TRAINING • tap $x, $y"
+            performTap(x, y) {
+                if (trainingEnabled) {
+                    statusView?.text = if (running) "FARM + TRAINING ACTIVE" else "TRAINING ACTIVE"
+                    handler.postDelayed(trainingLoop, intervalMs)
                 }
-                override fun onCancelled(gestureDescription: GestureDescription?) {
-                    if (running) handler.postDelayed(tapLoop, interval)
-                }
-            }, null)
-            statusView?.text = "RUNNING • tap $x, $y"
+            }
         }
     }
 
@@ -76,20 +83,27 @@ class AutomationAccessibilityService : AccessibilityService() {
             setTextColor(0xFFB8C2D1.toInt())
         }
         root.addView(statusView)
-        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        buttons.addView(Button(this).apply {
+
+        val farmButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        farmButtons.addView(Button(this).apply {
             text = "START"
             setOnClickListener { startTapping() }
         })
-        buttons.addView(Button(this).apply {
+        farmButtons.addView(Button(this).apply {
             text = "STOP"
             setOnClickListener { stopTapping() }
         })
-        buttons.addView(Button(this).apply {
+        root.addView(farmButtons)
+
+        trainingButton = Button(this).apply {
+            text = "TRAINING: OFF"
+            setOnClickListener { toggleTraining() }
+        }
+        root.addView(trainingButton)
+        root.addView(Button(this).apply {
             text = "HIDE"
             setOnClickListener { removePanel() }
         })
-        root.addView(buttons)
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -107,12 +121,31 @@ class AutomationAccessibilityService : AccessibilityService() {
         windowManager?.addView(root, params)
     }
 
+    private fun performTap(x: Int, y: Int, onFinished: () -> Unit) {
+        val path = Path().apply {
+            moveTo(x.toFloat(), y.toFloat())
+            lineTo(x.toFloat(), y.toFloat())
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 70))
+            .build()
+        val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) {
+                onFinished()
+            }
+            override fun onCancelled(gestureDescription: GestureDescription?) {
+                onFinished()
+            }
+        }, null)
+        if (!accepted) {
+            handler.postDelayed({ if (running || trainingEnabled) onFinished() }, 500L)
+        }
+    }
+
     private fun startTapping() {
-        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val interval = prefs.getLong(KEY_INTERVAL, 1800L).coerceIn(800L, 10000L)
         if (!running) {
             running = true
-            statusView?.text = "RUNNING"
+            statusView?.text = "FARM RUNNING"
             handler.removeCallbacks(tapLoop)
             handler.post(tapLoop)
         }
@@ -121,24 +154,44 @@ class AutomationAccessibilityService : AccessibilityService() {
     private fun stopTapping() {
         running = false
         handler.removeCallbacks(tapLoop)
-        statusView?.text = "STOPPED"
+        if (!trainingEnabled) statusView?.text = "STOPPED"
+        else statusView?.text = "TRAINING ACTIVE"
+    }
+
+    private fun toggleTraining() {
+        trainingEnabled = !trainingEnabled
+        trainingButton?.text = if (trainingEnabled) "TRAINING: ON" else "TRAINING: OFF"
+        handler.removeCallbacks(trainingLoop)
+        if (trainingEnabled) {
+            val minutes = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getInt(KEY_TRAIN_INTERVAL_MIN, 10).coerceIn(1, 1440)
+            statusView?.text = "TRAINING ON • first tap in $minutes min"
+            handler.postDelayed(trainingLoop, minutes * 60_000L)
+        } else {
+            statusView?.text = if (running) "FARM RUNNING" else "STOPPED"
+        }
     }
 
     private fun removePanel() {
         stopTapping()
+        trainingEnabled = false
+        handler.removeCallbacks(trainingLoop)
+        trainingButton?.text = "TRAINING: OFF"
         panel?.let { windowManager?.removeView(it) }
         panel = null
         statusView = null
+        trainingButton = null
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
     override fun onInterrupt() {
         stopTapping()
+        trainingEnabled = false
+        handler.removeCallbacks(trainingLoop)
     }
 
     override fun onDestroy() {
-        stopTapping()
         removePanel()
         isConnected = false
         super.onDestroy()
@@ -149,6 +202,9 @@ class AutomationAccessibilityService : AccessibilityService() {
         const val KEY_X = "tap_x"
         const val KEY_Y = "tap_y"
         const val KEY_INTERVAL = "tap_interval"
+        const val KEY_TRAIN_X = "train_x"
+        const val KEY_TRAIN_Y = "train_y"
+        const val KEY_TRAIN_INTERVAL_MIN = "train_interval_min"
         @Volatile var isConnected: Boolean = false
             private set
     }
