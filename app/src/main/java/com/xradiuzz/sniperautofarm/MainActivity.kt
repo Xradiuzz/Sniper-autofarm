@@ -38,7 +38,7 @@ class MainActivity : Activity() {
             setTextColor(0xFF172033.toInt())
         })
         root.addView(TextView(this).apply {
-            text = "Android companion • Prototype 0.4.0"
+            text = "Android companion • Prototype 0.4.1"
             textSize = 14f
         })
 
@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         moveDurationInput = numberField("Joystick hold duration (seconds), 1–12", prefs.getInt(AutomationAccessibilityService.KEY_MOVE_DURATION_SEC, 3).toString())
         root.addView(moveDurationInput)
         root.addView(TextView(this).apply {
-            text = "По скриншоту джойстик откалиброван примерно на X=0.201, Y=0.720 экрана. Автоматизация удерживает его влево к пунктирному кругу. Длительность можно менять; сначала проверь короткий проход."
+            text = "По скриншоту джойстик откалиброван примерно на X=0.201, Y=0.720 экрана. Автоматизация удерживает палец в центре джойстика и смещает его влево примерно на 6.5% ширины экрана. Это предварительная калибровка, проверь короткий проход."
             textSize = 13f
             setPadding(0, 8, 0, 16)
         })
