@@ -37,7 +37,7 @@ class MainActivity : Activity() {
             setTextColor(0xFF172033.toInt())
         })
         root.addView(TextView(this).apply {
-            text = "Android companion • Prototype 0.3.0"
+            text = "Android companion • Prototype 0.4.0"
             textSize = 14f
         })
 
