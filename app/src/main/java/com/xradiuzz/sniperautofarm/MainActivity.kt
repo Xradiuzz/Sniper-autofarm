@@ -21,6 +21,7 @@ class MainActivity : Activity() {
     private lateinit var trainingXInput: EditText
     private lateinit var trainingYInput: EditText
     private lateinit var trainingIntervalInput: EditText
+    private lateinit var moveDurationInput: EditText
     private lateinit var status: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,8 +57,11 @@ class MainActivity : Activity() {
         root.addView(trainingXInput)
         root.addView(trainingYInput)
         root.addView(trainingIntervalInput)
+        section(root, "Движение к тренировочной зоне")
+        moveDurationInput = numberField("Joystick hold duration (seconds), 1–12", prefs.getInt(AutomationAccessibilityService.KEY_MOVE_DURATION_SEC, 3).toString())
+        root.addView(moveDurationInput)
         root.addView(TextView(this).apply {
-            text = "Автотренировка один раз нажимает указанную точку через заданный интервал, затем запускает отсчёт заново. Координаты нужно выставить по кнопке тренировки в самой игре."
+            text = "По скриншоту джойстик откалиброван примерно на X=0.201, Y=0.720 экрана. Автоматизация удерживает его влево к пунктирному кругу. Длительность можно менять; сначала проверь короткий проход."
             textSize = 13f
             setPadding(0, 8, 0, 16)
         })
@@ -71,6 +75,7 @@ class MainActivity : Activity() {
                 val trainX = trainingXInput.intValue(500, 0, 10000)
                 val trainY = trainingYInput.intValue(800, 0, 10000)
                 val trainMinutes = trainingIntervalInput.intValue(10, 1, 1440)
+                val moveDuration = moveDurationInput.intValue(3, 1, 12)
                 prefs.edit()
                     .putInt(AutomationAccessibilityService.KEY_X, fireX)
                     .putInt(AutomationAccessibilityService.KEY_Y, fireY)
@@ -78,8 +83,9 @@ class MainActivity : Activity() {
                     .putInt(AutomationAccessibilityService.KEY_TRAIN_X, trainX)
                     .putInt(AutomationAccessibilityService.KEY_TRAIN_Y, trainY)
                     .putInt(AutomationAccessibilityService.KEY_TRAIN_INTERVAL_MIN, trainMinutes)
+                    .putInt(AutomationAccessibilityService.KEY_MOVE_DURATION_SEC, moveDuration)
                     .apply()
-                status.text = "Настройки сохранены • фарм $fireInterval мс • тренировка каждые $trainMinutes мин"
+                status.text = "Сохранено • фарм $fireInterval мс • тренировка каждые $trainMinutes мин • движение $moveDuration сек"
             }
         })
         root.addView(Button(this).apply {
