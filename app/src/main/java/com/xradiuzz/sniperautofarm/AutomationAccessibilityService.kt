@@ -61,6 +61,7 @@ class AutomationAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         isConnected = true
+        activeService = this
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         showPanel()
     }
@@ -194,6 +195,7 @@ class AutomationAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         removePanel()
         isConnected = false
+        if (activeService === this) activeService = null
         super.onDestroy()
     }
 
@@ -205,7 +207,14 @@ class AutomationAccessibilityService : AccessibilityService() {
         const val KEY_TRAIN_X = "train_x"
         const val KEY_TRAIN_Y = "train_y"
         const val KEY_TRAIN_INTERVAL_MIN = "train_interval_min"
+        @Volatile private var activeService: AutomationAccessibilityService? = null
         @Volatile var isConnected: Boolean = false
             private set
+
+        fun tapScreenPoint(x: Int, y: Int): Boolean {
+            val service = activeService ?: return false
+            service.performTap(x, y) {}
+            return true
+        }
     }
 }
