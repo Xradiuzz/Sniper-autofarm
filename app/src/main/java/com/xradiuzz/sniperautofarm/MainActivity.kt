@@ -6,16 +6,18 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
-import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 
 class MainActivity : Activity() {
-    private lateinit var xInput: EditText
-    private lateinit var yInput: EditText
-    private lateinit var intervalInput: EditText
+    private lateinit var fireXInput: EditText
+    private lateinit var fireYInput: EditText
+    private lateinit var fireIntervalInput: EditText
+    private lateinit var trainingXInput: EditText
+    private lateinit var trainingYInput: EditText
+    private lateinit var trainingIntervalInput: EditText
     private lateinit var status: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,40 +34,49 @@ class MainActivity : Activity() {
             setTextColor(0xFF172033.toInt())
         })
         root.addView(TextView(this).apply {
-            text = "Android companion • Prototype 0.2.0"
+            text = "Android companion • Prototype 0.3.0"
             textSize = 14f
         })
-        root.addView(TextView(this).apply {
-            text = "Настройка точки нажатия"
-            textSize = 18f
-            setPadding(0, 28, 0, 8)
-        })
 
-        xInput = numberField("X coordinate", prefs.getInt(AutomationAccessibilityService.KEY_X, 500).toString())
-        yInput = numberField("Y coordinate", prefs.getInt(AutomationAccessibilityService.KEY_Y, 500).toString())
-        intervalInput = numberField("Interval (ms), min 800", prefs.getLong(AutomationAccessibilityService.KEY_INTERVAL, 1800L).toString())
-        root.addView(xInput)
-        root.addView(yInput)
-        root.addView(intervalInput)
+        section(root, "Основной фарм")
+        fireXInput = numberField("Fire X coordinate", prefs.getInt(AutomationAccessibilityService.KEY_X, 500).toString())
+        fireYInput = numberField("Fire Y coordinate", prefs.getInt(AutomationAccessibilityService.KEY_Y, 500).toString())
+        fireIntervalInput = numberField("Fire interval (ms), 800–10000", prefs.getLong(AutomationAccessibilityService.KEY_INTERVAL, 1800L).toString())
+        root.addView(fireXInput)
+        root.addView(fireYInput)
+        root.addView(fireIntervalInput)
 
+        section(root, "Периодическая автотренировка")
+        trainingXInput = numberField("Training button X coordinate", prefs.getInt(AutomationAccessibilityService.KEY_TRAIN_X, 500).toString())
+        trainingYInput = numberField("Training button Y coordinate", prefs.getInt(AutomationAccessibilityService.KEY_TRAIN_Y, 800).toString())
+        trainingIntervalInput = numberField("Training interval (minutes), 1–1440", prefs.getInt(AutomationAccessibilityService.KEY_TRAIN_INTERVAL_MIN, 10).toString())
+        root.addView(trainingXInput)
+        root.addView(trainingYInput)
+        root.addView(trainingIntervalInput)
         root.addView(TextView(this).apply {
-            text = "Укажи координаты кнопки выстрела в пикселях. Интервал ограничен диапазоном 800–10000 мс. Сначала проверь точку в игре вручную."
+            text = "Автотренировка один раз нажимает указанную точку через заданный интервал, затем запускает отсчёт заново. Координаты нужно выставить по кнопке тренировки в самой игре."
             textSize = 13f
-            setPadding(0, 12, 0, 16)
+            setPadding(0, 8, 0, 16)
         })
 
         root.addView(Button(this).apply {
-            text = "Save settings"
+            text = "Save all settings"
             setOnClickListener {
-                val x = xInput.text.toString().toIntOrNull()?.coerceIn(0, 10000) ?: 500
-                val y = yInput.text.toString().toIntOrNull()?.coerceIn(0, 10000) ?: 500
-                val interval = intervalInput.text.toString().toLongOrNull()?.coerceIn(800L, 10000L) ?: 1800L
+                val fireX = fireXInput.intValue(500, 0, 10000)
+                val fireY = fireYInput.intValue(500, 0, 10000)
+                val fireInterval = fireIntervalInput.longValue(1800L, 800L, 10000L)
+                val trainX = trainingXInput.intValue(500, 0, 10000)
+                val trainY = trainingYInput.intValue(800, 0, 10000)
+                val trainMinutes = trainingIntervalInput.intValue(10, 1, 1440)
                 prefs.edit()
-                    .putInt(AutomationAccessibilityService.KEY_X, x)
-                    .putInt(AutomationAccessibilityService.KEY_Y, y)
-                    .putLong(AutomationAccessibilityService.KEY_INTERVAL, interval)
+                    .putInt(AutomationAccessibilityService.KEY_X, fireX)
+                    .putInt(AutomationAccessibilityService.KEY_Y, fireY)
+                    .putLong(AutomationAccessibilityService.KEY_INTERVAL, fireInterval)
+                    .putInt(AutomationAccessibilityService.KEY_TRAIN_X, trainX)
+                    .putInt(AutomationAccessibilityService.KEY_TRAIN_Y, trainY)
+                    .putInt(AutomationAccessibilityService.KEY_TRAIN_INTERVAL_MIN, trainMinutes)
                     .apply()
-                status.text = "Saved: ($x, $y) • $interval ms"
+                status.text = "Настройки сохранены • фарм $fireInterval мс • тренировка каждые $trainMinutes мин"
             }
         })
         root.addView(Button(this).apply {
@@ -85,6 +96,14 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
+    private fun section(root: LinearLayout, title: String) {
+        root.addView(TextView(this).apply {
+            text = title
+            textSize = 18f
+            setPadding(0, 24, 0, 8)
+        })
+    }
+
     private fun numberField(hintText: String, value: String): EditText =
         EditText(this).apply {
             hint = hintText
@@ -92,6 +111,12 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_NUMBER
             textSize = 16f
         }
+
+    private fun EditText.intValue(fallback: Int, min: Int, max: Int): Int =
+        text.toString().toIntOrNull()?.coerceIn(min, max) ?: fallback
+
+    private fun EditText.longValue(fallback: Long, min: Long, max: Long): Long =
+        text.toString().toLongOrNull()?.coerceIn(min, max) ?: fallback
 
     private fun refreshStatus() {
         val component = ComponentName(this, AutomationAccessibilityService::class.java)
