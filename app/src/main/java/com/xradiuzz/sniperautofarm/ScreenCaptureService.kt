@@ -142,15 +142,18 @@ class ScreenCaptureService : Service() {
                         .flatMap { it.lines.asSequence() }
                         .mapNotNull { line ->
                             val normalized = line.text.lowercase().filter { it.isLetterOrDigit() }
-                            val isAllowed = normalized == "x2" || normalized == "2x" ||
-                                normalized == "x3" || normalized == "3x"
+                            // Accept common OCR punctuation/spacing variants, but never x50.
+                            val isAllowed = normalized in setOf("x2", "2x", "x3", "3x")
                             val bounds = line.boundingBox
                             if (isAllowed && bounds != null) bounds else null
                         }
                         .firstOrNull()
                     if (candidate != null) {
-                        val x = candidate.centerX()
-                        val y = candidate.centerY()
+                        val metrics = DisplayMetrics()
+                        @Suppress("DEPRECATION")
+                        (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+                        val x = (candidate.centerX() * metrics.widthPixels.toFloat() / bitmap.width).toInt()
+                        val y = (candidate.centerY() * metrics.heightPixels.toFloat() / bitmap.height).toInt()
                         if (AutomationAccessibilityService.tapScreenPoint(x, y)) {
                             lastTapAt = now
                         }
@@ -187,13 +190,18 @@ class ScreenCaptureService : Service() {
         }
     }
 
+    private var stopping = false
+
     private fun stopCapture() {
+        if (stopping) return
+        stopping = true
         display?.release()
         display = null
         reader?.close()
         reader = null
-        projection?.stop()
+        val activeProjection = projection
         projection = null
+        activeProjection?.stop()
         worker?.quitSafely()
         worker = null
         workerHandler = null
