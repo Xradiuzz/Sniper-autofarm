@@ -3,6 +3,7 @@ package com.xradiuzz.sniperautofarm
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.util.DisplayMetrics
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
@@ -48,10 +49,10 @@ class AutomationAccessibilityService : AccessibilityService() {
             val y = prefs.getInt(KEY_TRAIN_Y, 800).coerceAtLeast(0)
             val intervalMs = prefs.getInt(KEY_TRAIN_INTERVAL_MIN, 10).coerceIn(1, 1440) * 60_000L
 
-            statusView?.text = "TRAINING • tap $x, $y"
-            performTap(x, y) {
+            statusView?.text = "MOVING TO TRAINING ZONE"
+            moveToTrainingZone {
                 if (trainingEnabled) {
-                    statusView?.text = if (running) "FARM + TRAINING ACTIVE" else "TRAINING ACTIVE"
+                    statusView?.text = "TRAINING ZONE • movement complete"
                     handler.postDelayed(trainingLoop, intervalMs)
                 }
             }
@@ -143,6 +144,25 @@ class AutomationAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun moveToTrainingZone(onFinished: () -> Unit) {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+        val startX = (prefs.getFloat(KEY_JOY_X, 0.201f) * metrics.widthPixels).toInt()
+        val startY = (prefs.getFloat(KEY_JOY_Y, 0.720f) * metrics.heightPixels).toInt()
+        val endX = (prefs.getFloat(KEY_JOY_END_X, 0.125f) * metrics.widthPixels).toInt()
+        val endY = (prefs.getFloat(KEY_JOY_END_Y, 0.730f) * metrics.heightPixels).toInt()
+        val duration = prefs.getInt(KEY_MOVE_DURATION_SEC, 3).coerceIn(1, 12) * 1000L
+        val path = Path().apply { moveTo(startX.toFloat(), startY.toFloat()); lineTo(endX.toFloat(), endY.toFloat()) }
+        val gesture = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, duration)).build()
+        val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) = onFinished()
+            override fun onCancelled(gestureDescription: GestureDescription?) = onFinished()
+        }, null)
+        if (!accepted) handler.postDelayed(onFinished, 700L)
+    }
+
     private fun startTapping() {
         if (!running) {
             running = true
@@ -207,6 +227,11 @@ class AutomationAccessibilityService : AccessibilityService() {
         const val KEY_TRAIN_X = "train_x"
         const val KEY_TRAIN_Y = "train_y"
         const val KEY_TRAIN_INTERVAL_MIN = "train_interval_min"
+        const val KEY_JOY_X = "joy_x_fraction"
+        const val KEY_JOY_Y = "joy_y_fraction"
+        const val KEY_JOY_END_X = "joy_end_x_fraction"
+        const val KEY_JOY_END_Y = "joy_end_y_fraction"
+        const val KEY_MOVE_DURATION_SEC = "move_duration_sec"
         @Volatile private var activeService: AutomationAccessibilityService? = null
         @Volatile var isConnected: Boolean = false
             private set
