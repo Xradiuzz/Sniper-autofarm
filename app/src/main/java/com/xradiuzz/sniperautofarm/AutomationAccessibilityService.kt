@@ -41,12 +41,11 @@ class AutomationAccessibilityService : AccessibilityService() {
                 .build()
             dispatchGesture(gesture, object : GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription?) {
-                    if (running) handler.postDelayed(this@objectRunnable(), interval)
+                    if (running) handler.postDelayed(tapLoop, interval)
                 }
                 override fun onCancelled(gestureDescription: GestureDescription?) {
                     if (running) handler.postDelayed(this@objectRunnable(), interval)
                 }
-                private fun this@objectRunnable(): Runnable = tapLoop
             }, null)
             statusView?.text = "RUNNING • tap $x, $y"
         }
