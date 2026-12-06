@@ -83,6 +83,14 @@ class MainActivity : Activity() {
             }
         })
         root.addView(Button(this).apply {
+            text = "Enable x2/x3 booster detection"
+            setOnClickListener {
+                val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                @Suppress("DEPRECATION")
+                startActivityForResult(manager.createScreenCaptureIntent(), captureRequestCode)
+            }
+        })
+        root.addView(Button(this).apply {
             text = "Enable Accessibility service"
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         })
@@ -99,7 +107,20 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    @Deprecated("Use Activity Result APIs in a future update")\n    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {\n        super.onActivityResult(requestCode, resultCode, data)\n        if (requestCode == captureRequestCode && resultCode == RESULT_OK && data != null) {\n            val service = Intent(this, ScreenCaptureService::class.java).apply {\n                putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)\n                putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)\n            }\n            startForegroundService(service)\n            status.text = "Screen scan enabled: x2/x3 only; x50 is ignored."\n        }\n    }\n\n    private fun section(root: LinearLayout, title: String) {
+    @Deprecated("Use Activity Result APIs in a future update")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == captureRequestCode && resultCode == RESULT_OK && data != null) {
+            val service = Intent(this, ScreenCaptureService::class.java).apply {
+                putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
+                putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
+            }
+            startForegroundService(service)
+            status.text = "Screen scan enabled: x2/x3 only; x50 is ignored."
+        }
+    }
+
+    private fun section(root: LinearLayout, title: String) {
         root.addView(TextView(this).apply {
             text = title
             textSize = 18f
